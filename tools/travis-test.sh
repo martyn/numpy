@@ -130,38 +130,32 @@ run_test()
   fi
 }
 
+# Inspect the built package outside the checkout using this matrix interpreter.
+# A private prefix keeps the artifact and its f2py command ahead of any existing
+# NumPy installation, including on Python 2 where stdlib venv is unavailable.
+test_artifact()
+(
+  prefix=$(mktemp -d)
+  trap 'rm -rf -- "$prefix"' EXIT
+  $PYTHON -m pip install --no-deps --ignore-installed --prefix "$prefix" "$1"
+  site_dir=$($PYTHON -c 'from distutils.sysconfig import get_python_lib; import sys; print(get_python_lib(plat_specific=True, prefix=sys.argv[1]))' "$prefix")
+  export PYTHONPATH="$site_dir"
+  export PATH="$prefix/bin:$PATH"
+  (cd "$prefix" && $PYTHON -c 'import numpy, os, sys; assert os.path.realpath(numpy.__file__).startswith(sys.argv[1] + os.sep)' "$prefix")
+  run_test
+)
+
 export PYTHON
 export PIP
 $PIP install setuptools
 if [ -n "$USE_WHEEL" ] && [ $# -eq 0 ]; then
   # Build wheel
   $PIP install wheel
-  # ensure that the pip / setuptools versions deployed inside
-  # the venv are recent enough
-  $PIP install -U virtualenv
   $PYTHON setup.py bdist_wheel
-  # Make another virtualenv to install into
-  virtualenv --python=`which $PYTHON` venv-for-wheel
-  . venv-for-wheel/bin/activate
-  # Move out of source directory to avoid finding local numpy
-  pushd dist
-  pip install --pre --no-index --upgrade --find-links=. numpy
-  pip install nose
-  popd
-  run_test
+  test_artifact dist/numpy-*.whl
 elif [ -n "$USE_SDIST" ] && [ $# -eq 0 ]; then
-  # use an up-to-date pip / setuptools inside the venv
-  $PIP install -U virtualenv
   $PYTHON setup.py sdist
-  # Make another virtualenv to install into
-  virtualenv --python=`which $PYTHON` venv-for-wheel
-  . venv-for-wheel/bin/activate
-  # Move out of source directory to avoid finding local numpy
-  pushd dist
-  pip install numpy*
-  pip install nose
-  popd
-  run_test
+  test_artifact dist/numpy-*.tar.gz
 elif [ -n "$USE_CHROOT" ] && [ $# -eq 0 ]; then
   DIR=/chroot
   setup_chroot $DIR
