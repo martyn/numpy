@@ -75,16 +75,7 @@ before_install:
   - ulimit -a
   - mkdir builds
   - pushd builds
-  # Build into own virtualenv
-  # We therefore control our own environment, avoid travis' numpy
-  #
-  # Some change in virtualenv 14.0.5 caused `test_f2py` to fail. So, we have
-  # pinned `virtualenv` to the last known working version to avoid this failure.
-  # Appears we had some issues with certificates on Travis. It looks like
-  # bumping to 14.0.6 will help.
-  - pip install -U 'virtualenv==14.0.6'
-  - virtualenv --python=python venv
-  - source venv/bin/activate
+  # Travis selects and activates an isolated environment for each Python job.
   - python -V
   - pip install --upgrade pip setuptools
   - pip install nose
